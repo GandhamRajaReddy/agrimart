@@ -152,7 +152,8 @@ class Command(BaseCommand):
         for p_data in products_data:
             Product.objects.update_or_create(
                 name=p_data["name"],
-                defaults=p_data
+                defaults=p_data,
+                create_defaults={**p_data, "stock_quantity": 10},
             )
 
         self.stdout.write(self.style.SUCCESS(f"Successfully seeded {len(categories_data)} categories and {len(products_data)} products!"))

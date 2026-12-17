@@ -4,7 +4,7 @@ const env = Object.freeze({
   apiBaseUrl:
     import.meta.env.VITE_API_BASE_URL ||
     import.meta.env.VITE_API_GATEWAY_URL ||
-    "http://localhost:8000/api/v1",
+    (import.meta.env.PROD ? "/api/v1" : "http://localhost:8000/api/v1"),
 
   requestTimeout: Number(import.meta.env.VITE_API_TIMEOUT) || 15000,
 

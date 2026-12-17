@@ -46,3 +46,15 @@ SECURE_SSL_REDIRECT = config("DJANGO_SECURE_SSL_REDIRECT", default=False, cast=b
 # Support CSRF trusted origins for domain deployments
 _configured_csrf = config("CSRF_TRUSTED_ORIGINS", default="", cast=Csv())
 CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in _configured_csrf if origin.strip()]
+
+_render_host = config("RENDER_EXTERNAL_HOSTNAME", default="")
+if _render_host and _render_host not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(_render_host)
+
+if (BASE_DIR / "web" / "index.html").is_file():
+    WHITENOISE_ROOT = BASE_DIR / "web"
+    STATIC_URL = "/static/"
+    MIDDLEWARE.insert(
+        MIDDLEWARE.index("django.middleware.security.SecurityMiddleware") + 1,
+        "whitenoise.middleware.WhiteNoiseMiddleware",
+    )

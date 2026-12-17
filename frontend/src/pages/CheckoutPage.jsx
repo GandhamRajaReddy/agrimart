@@ -47,12 +47,12 @@ export const CheckoutPage = () => {
           pincode: pincode,
         },
         payment_method: paymentMethod,
+        lines: items.map(({ id, quantity, product }) => ({ id, quantity, price: product.price })),
       };
 
       const orderData = await placeOrder(payload);
       setCreatedOrder(orderData);
     } catch (err) {
-      console.error('Failed to place order:', err);
       alert(err.response?.data?.detail || 'Order placement failed. Please try again.');
     }
   };
@@ -68,7 +68,7 @@ export const CheckoutPage = () => {
           <span className="text-xs font-bold text-emerald-400 uppercase tracking-widest block">Order Confirmed!</span>
           <h1 className="text-3xl font-extrabold text-white">Dhanyawad, {createdOrder.shipping_address?.full_name || 'Farmer Brother'}!</h1>
           <p className="text-slate-400 text-xs md:text-sm max-w-md mx-auto">
-            Your AgriMart certified order <strong>#{createdOrder.order_number}</strong> has been placed. Doorstep delivery will arrive in 2 business days.
+            Your order <strong>#{createdOrder.order_number}</strong> has been placed.
           </p>
         </div>
 

@@ -177,7 +177,7 @@ export const CatalogPage = () => {
 
                 <button
                   disabled={isAddingToCart}
-                  onClick={() => addToCart({ productId: product.id, quantity: 1 })}
+                  onClick={() => addToCart({ productId: product.id, quantity: 1 }).catch(() => window.alert("Could not add this item. Check availability and try again."))}
                   className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-slate-950 font-bold transition-all shadow-md shadow-emerald-950 flex items-center gap-2 text-xs"
                 >
                   <ShoppingCart className="w-4 h-4" />

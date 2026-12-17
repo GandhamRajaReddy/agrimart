@@ -15,6 +15,7 @@ class Product(models.Model):
     reviews_count = models.IntegerField(default=12)
     image_url = models.URLField(blank=True, default="")
     badge = models.CharField(max_length=50, blank=True, default="")
+    stock_quantity = models.PositiveIntegerField(default=0)
     in_stock = models.BooleanField(default=True)
     is_featured = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)

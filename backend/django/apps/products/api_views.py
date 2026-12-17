@@ -7,7 +7,7 @@ from .serializers import ProductSerializer
 
 class ProductListView(generics.ListAPIView):
     permission_classes = [permissions.AllowAny]
-    queryset = Product.objects.all()
+    queryset = Product.objects.filter(in_stock=True, stock_quantity__gt=0)
     serializer_class = ProductSerializer
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     filterset_fields = ['is_featured', 'in_stock', 'category__slug']
@@ -17,6 +17,6 @@ class ProductListView(generics.ListAPIView):
 
 class FeaturedProductListView(generics.ListAPIView):
     permission_classes = [permissions.AllowAny]
-    queryset = Product.objects.filter(is_featured=True)
+    queryset = Product.objects.filter(is_featured=True, in_stock=True, stock_quantity__gt=0)
     serializer_class = ProductSerializer
     pagination_class = None
