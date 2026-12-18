@@ -63,7 +63,7 @@ jobs:
           first=api('auth/register/',body=dict(full_name='ASEF Staging',phone='000'+str(secrets.randbelow(10000000)).zfill(7),email=email,password=password,district='Dakshina Kannada',taluk='Kadaba',village='102 Nekkilady'),expected=(200,201))['access']
           cart=api('cart/',first)
           assert cart['id'] and not cart['items']
-          api('cart/items/',first,dict(product_id='00000000-0000-0000-0000-000000000000',quantity=1),expected=(404,))
+          assert api('cart/items/',first,dict(product_id='00000000-0000-0000-0000-000000000000',quantity=1),expected=(400,))['product_id']==['Product not found']
           second=api('auth/login/',body=dict(phone_or_email=email,password=password))['access']
           assert second!=first
           fresh=api('cart/',second)
