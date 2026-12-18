@@ -60,7 +60,7 @@ jobs:
             return json.load(res)
           email=secrets.token_hex(10)+'@example.invalid'
           password=secrets.token_urlsafe(28)
-          first=api('auth/register/',body=dict(full_name='ASEF Staging',phone='000'+str(secrets.randbelow(10000000)).zfill(7),email=email,password=password,district='Mysuru',taluk='Hunsur',village='Example Village'),expected=(200,201))['access']
+          first=api('auth/register/',body=dict(full_name='ASEF Staging',phone='000'+str(secrets.randbelow(10000000)).zfill(7),email=email,password=password,district='Dakshina Kannada',taluk='Kadaba',village='102 Nekkilady'),expected=(200,201))['access']
           cart=api('cart/',first)
           assert cart['id'] and not cart['items']
           api('cart/items/',first,dict(product_id='00000000-0000-0000-0000-000000000000',quantity=1),expected=(404,))
@@ -71,3 +71,16 @@ jobs:
           assert api('cart/')['id']!=fresh['id']
           print('Fresh login retained the empty cart after a rejected write. Guest cart isolated.')
           PY
+      - name: Run the pinned ASEF mandatory service probes
+        if: always()
+        run: |
+          curl -fsS https://raw.githubusercontent.com/GandhamRajaReddy/ai-software-engineering-framework/df618913fe9f59def497050ec2f148b566980d7b/engine/deployment/health-checker.js -o checker.js
+          echo "22a40b7f2f0e316a28933bec1e793c36795fd57eee37ecb98c68a5c7da3890ad  checker.js" | sha256sum -c -
+          node <<'JS'
+          require('./checker').HealthChecker.verifyMandatoryProbes('https://agrimart-asef-stage-od3r.onrender.com',{
+            livenessPaths:['/api/v1/health/'], readinessPaths:['/api/v1/ready/'], expectedService:'agrimart-django'
+          }).then(r=>{
+            console.log('ASEF probes',r.passed,r.identity.passed);
+            if(!r.passed || !r.identity.checked || !r.identity.passed) process.exitCode=1;
+          });
+          JS
