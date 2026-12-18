@@ -44,4 +44,30 @@ jobs:
           assert status==200 and isinstance(json.loads(data), (dict,list))
           assert get('/api/v1/orders/')[0] in [401,403]
           assert get('/api/v1/no-such-route/')[0]==404
+          import secrets
+          catalog=json.loads(data)
+          print("Available products",len(catalog if type(catalog)==list else catalog['results']))
+          assert get('/api/v1/health/')[0]==200
+          def api(path,token=None,body=None,expected=(200,)):
+           headers={'Content-Type':'application/json'}
+           if token:headers['Authorization']='Bearer '+token
+           req=request.Request('https://'+host+'/api/v1/'+path,headers=headers,data=json.dumps(body).encode() if body else None)
+           try: res=request.build_opener(NoRedirect()).open(req,timeout=30)
+           except error.HTTPError as e:res=e
+           with res:
+            print(path,res.status)
+            assert res.status in expected
+            return json.load(res)
+          email=secrets.token_hex(10)+'@example.invalid'
+          password=secrets.token_urlsafe(28)
+          first=api('auth/register/',body=dict(full_name='ASEF Staging',phone='000'+str(secrets.randbelow(10000000)).zfill(7),email=email,password=password,district='Mysuru',taluk='Hunsur',village='Example Village'),expected=(200,201))['access']
+          cart=api('cart/',first)
+          assert cart['id'] and not cart['items']
+          api('cart/items/',first,dict(product_id='00000000-0000-0000-0000-000000000000',quantity=1),expected=(404,))
+          second=api('auth/login/',body=dict(phone_or_email=email,password=password))['access']
+          assert second!=first
+          fresh=api('cart/',second)
+          assert fresh['id']==cart['id'] and not fresh['items']
+          assert api('cart/')['id']!=fresh['id']
+          print('Fresh login retained the empty cart after a rejected write. Guest cart isolated.')
           PY
