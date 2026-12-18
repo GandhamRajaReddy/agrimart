@@ -1,0 +1,38 @@
+# Disposable commerce rehearsal only. No custom domain or customer data.
+services:
+  - type: web
+    name: agrimart-asef-stage
+    runtime: docker
+    repo: https://github.com/GandhamRajaReddy/agrimart
+    branch: codex/agrimart-render-plan
+    dockerfilePath: ./Dockerfile.render
+    dockerContext: .
+    region: oregon
+    plan: free
+    autoDeployTrigger: "off"
+    healthCheckPath: /api/v1/ready/
+    envVars:
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_SECURE_SSL_REDIRECT
+        value: "True"
+      - key: RUN_MIGRATIONS
+        value: "1"
+      - key: ML_SERVICE_ENABLED
+        value: "False"
+      - key: DATABASE_HOST
+        fromDatabase: {name: agrimart-asef-stage-db, property: host}
+      - key: DATABASE_PORT
+        fromDatabase: {name: agrimart-asef-stage-db, property: port}
+      - key: DATABASE_USER
+        fromDatabase: {name: agrimart-asef-stage-db, property: user}
+      - key: DATABASE_PASSWORD
+        fromDatabase: {name: agrimart-asef-stage-db, property: password}
+      - key: DATABASE_NAME
+        fromDatabase: {name: agrimart-asef-stage-db, property: database}
+databases:
+  - name: agrimart-asef-stage-db
+    region: oregon
+    plan: free
+    postgresMajorVersion: "16"
+    ipAllowList: []

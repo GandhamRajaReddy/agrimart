@@ -57,3 +57,16 @@ urlpatterns = [
         name="swagger-ui",
     ),
 ]
+# Serve browser history routes only in the combined web image.
+from django.conf import settings
+from django.http import FileResponse
+from django.urls import re_path
+from django.views.decorators.http import require_safe
+
+_index = settings.BASE_DIR / "web" / "index.html"
+if _index.is_file():
+    @require_safe
+    def frontend(request):
+        return FileResponse(_index.open("rb"), content_type="text/html")
+
+    urlpatterns.append(re_path(r"^(?!(?:api|admin|static|media|assets)(?:/|$)).*$", frontend))

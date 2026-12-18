@@ -1,0 +1,20 @@
+
+# ASEF local configuration and evidence
+.env
+.env.*
+**/.env
+**/.env.*
+.asef/
+.git/
+**/node_modules
+**/dist
+**/__pycache__
+**/*.pem
+**/*.key
+**/*.sqlite3
+**/.venv
+**/media
+**/staticfiles
+**/*.log
+**/.npmrc
+ml-services

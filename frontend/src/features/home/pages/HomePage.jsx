@@ -21,7 +21,7 @@ const HomePage = ({ onOpenAiAssistant }) => {
     <div>
       <HeroSection hero={content.hero} />
       <CategoryGrid categories={content.categories} />
-      <FeaturedProducts products={content.featuredProducts} />
+      <FeaturedProducts />
       <AIFeaturesPreview onOpenAiAssistant={onOpenAiAssistant} />
       <ProcurementCTA />
     </div>

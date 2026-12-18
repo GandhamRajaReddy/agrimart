@@ -1,0 +1,150 @@
+name: AgriMart staging HTTPS checks
+on:
+  push:
+    branches: [codex/agrimart-stage-probe]
+permissions: {}
+jobs:
+  staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the public staging UI, API, database readiness and access control
+        run: |
+          python3 - agrimart-asef-stage-od3r.onrender.com <<'PY'
+          """GET-only smoke check of an approved AgriMart staging hostname."""
+          from urllib import request,error,parse
+          import sys,ssl,json,re,hashlib,concurrent.futures
+          host=sys.argv[1]
+          assert re.fullmatch('agrimart-asef-stage-[a-z0-9-]+[.]onrender[.]com',host)
+          class NoRedirect(request.HTTPRedirectHandler):
+           def redirect_request(self,*a,**kw): return None
+          def get(path):
+           opener=request.build_opener(NoRedirect(),request.HTTPSHandler(context=ssl.create_default_context()))
+           try:
+            response=opener.open('https://'+host+path,timeout=45)
+           except error.HTTPError as e:response=e
+           with response:
+            data=response.read(8*1024*1024+1)
+            assert len(data)<=8*1024*1024
+            print(json.dumps(dict(path=path,status=response.status,mime=response.headers.get_content_type(),sha256=hashlib.sha256(data).hexdigest())),flush=True)
+            return response.status,data
+          status,ready=get('/api/v1/ready/')
+          assert status==200
+          v=json.loads(ready)
+          assert v['status']=='ready' and v['database']=='connected' and v['service']=='agrimart-django'
+          status,ui=get('/')
+          assert status==200 and b'id="root"' in ui
+          assert get('/catalog')==(200,ui)
+          assets=re.findall(r'(?:src|href)="(/assets/[-.a-zA-Z0-9_]+[.](?:js|css))"',ui.decode())
+          assert assets and any(a.endswith('.js') for a in assets)
+          for path in assets:
+           status,data=get(path)
+           assert status==200 and data and data!=ui and b'http://localhost:8000/api/v1' not in data
+          status,data=get('/api/v1/products/')
+          assert status==200 and isinstance(json.loads(data), (dict,list))
+          assert get('/api/v1/orders/')[0] in [401,403]
+          assert get('/api/v1/no-such-route/')[0]==404
+          import secrets
+          catalog=json.loads(data)
+          print("Available products",len(catalog if type(catalog)==list else catalog['results']))
+          assert get('/api/v1/health/')[0]==200
+          def api(path,token=None,body=None,expected=(200,)):
+           headers={'Content-Type':'application/json'}
+           if token:headers['Authorization']='Bearer '+token
+           req=request.Request('https://'+host+'/api/v1/'+path,headers=headers,data=json.dumps(body).encode() if body else None)
+           try: res=request.build_opener(NoRedirect()).open(req,timeout=30)
+           except error.HTTPError as e:res=e
+           with res:
+            print(path,res.status)
+            assert res.status in expected
+            return json.load(res)
+          email=secrets.token_hex(10)+'@example.invalid'
+          password=secrets.token_urlsafe(28)
+          first=api('auth/register/',body=dict(full_name='ASEF Staging',phone='000'+str(secrets.randbelow(10000000)).zfill(7),email=email,password=password,district='Dakshina Kannada',taluk='Kadaba',village='102 Nekkilady'),expected=(200,201))['access']
+          cart=api('cart/',first)
+          assert cart['id'] and not cart['items']
+          assert api('cart/items/',first,dict(product_id='00000000-0000-0000-0000-000000000000',quantity=1),expected=(400,))['product_id']==['Product not found']
+          second=api('auth/login/',body=dict(phone_or_email=email,password=password))['access']
+          assert second!=first
+          fresh=api('cart/',second)
+          assert fresh['id']==cart['id'] and not fresh['items']
+          assert api('cart/')['id']!=fresh['id']
+          print('Fresh login retained the empty cart after a rejected write. Guest cart isolated.')
+          PY
+      - name: Run the pinned ASEF mandatory service probes
+        if: always()
+        run: |
+          curl -fsS https://raw.githubusercontent.com/GandhamRajaReddy/ai-software-engineering-framework/df618913fe9f59def497050ec2f148b566980d7b/engine/deployment/health-checker.js -o checker.js
+          echo "22a40b7f2f0e316a28933bec1e793c36795fd57eee37ecb98c68a5c7da3890ad  checker.js" | sha256sum -c -
+          node <<'JS'
+          require('./checker').HealthChecker.verifyMandatoryProbes('https://agrimart-asef-stage-od3r.onrender.com',{
+            livenessPaths:['/api/v1/health/'], readinessPaths:['/api/v1/ready/'], expectedService:'agrimart-django'
+          }).then(r=>{
+            console.log('ASEF probes',r.passed,r.identity.passed);
+            if(!r.passed || !r.identity.checked || !r.identity.passed) process.exitCode=1;
+          });
+          JS
+      - name: Verify the hosted login and session boundary in Chrome
+        run: |
+          python3 -m venv /tmp/asef-browser
+          /tmp/asef-browser/bin/pip install -q playwright==1.55.0
+          /tmp/asef-browser/bin/python - <<'PY'
+          import os, secrets, re
+          from playwright.sync_api import sync_playwright
+          origin='https://agrimart-asef-stage-od3r.onrender.com'
+          email=secrets.token_hex(12)+'@example.invalid'
+          password=secrets.token_urlsafe(28)
+          def visit(browser, login=True):
+              context = browser.new_context()
+              page = context.new_page()
+              context.set_default_timeout(12000)
+              context.route("**/*", lambda route: route.continue_()
+                         if route.request.url.startswith(origin + "/") else route.abort())
+              page.on("pageerror", lambda error: print("Browser error", error.name))
+              if login:
+                  page.goto(origin + "/login")
+                  page.get_by_placeholder("Enter mobile number or email").fill(email)
+                  page.locator('input[type="password"]').fill(password)
+                  with page.expect_response("**/auth/login/") as response:
+                      page.locator('form button[type="submit"]').click()
+                  assert response.value.status == 200
+                  page.wait_for_url("**/farmer/dashboard")
+                  page.wait_for_function("() => !!localStorage.getItem('agrimart_token')")
+                  # Observe only requests initiated by the new document. A dashboard
+                  # response may arrive while navigating away and have no body.
+                  page.close()
+                  page = context.new_page()
+              with page.expect_response("**/api/v1/cart/") as response:
+                  page.goto(origin + ("/catalog" if login else "/"))
+              assert response.value.status == 200
+              return page, response.value.json()
+
+
+
+
+          with sync_playwright() as p:
+              client=p.request.new_context(base_url=origin)
+              res=client.post('/api/v1/auth/register/',max_redirects=0,data=dict(full_name='ASEF Staging',phone='000'+str(secrets.randbelow(10000000)).zfill(7), email=email,password=password,district='Dakshina Kannada',taluk='Kadaba',village='102 Nekkilady'))
+              assert res.status==200
+              client.dispose()
+              browser=p.chromium.launch(executable_path='/usr/bin/google-chrome')
+              page,cart=visit(browser)
+              assert cart['item_count']==0
+              with page.expect_response('**/api/v1/products/') as response:
+                  page.reload()
+              assert response.value.status==200
+              payload=response.value.json()
+              products=payload if isinstance(payload,list) else payload['results']
+              page.get_by_placeholder("Search product name or brand...").wait_for()
+              if not products:
+                  assert page.get_by_role('button',name='Add to Cart',exact=True).count()==0
+              print("Browser catalog product count",len(products))
+              page.context.close()
+              fresh,saved=visit(browser)
+              assert saved['id']==cart['id'] and saved['item_count']==0
+              fresh.context.close()
+              guest,empty=visit(browser,False)
+              assert empty['item_count']==0 and empty['id']!=cart['id']
+              print('Browser login, fresh cart identity and guest isolation passed')
+              browser.close()
+          PY

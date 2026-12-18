@@ -1,20 +1,21 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { cartApi } from '../api/cartApi';
 import { openCartDrawer } from '../../../store/cartSlice';
 
 export const cartQueryKeys = {
   all: ['cart'],
-  detail: () => [...cartQueryKeys.all, 'detail'],
+  detail: (owner) => [...cartQueryKeys.all, 'detail', owner],
 };
 
 export const useCart = () => {
   const queryClient = useQueryClient();
   const dispatch = useDispatch();
+  const owner = useSelector(state => state.auth.user?.id ?? 'guest');
 
   // 1. Fetch Cart Query
   const cartQuery = useQuery({
-    queryKey: cartQueryKeys.detail(),
+    queryKey: cartQueryKeys.detail(owner),
     queryFn: cartApi.getCart,
     staleTime: 1000 * 60 * 5, // 5 minutes
   });
@@ -23,7 +24,7 @@ export const useCart = () => {
   const addToCartMutation = useMutation({
     mutationFn: ({ productId, quantity = 1 }) => cartApi.addToCart({ productId, quantity }),
     onSuccess: (data) => {
-      queryClient.setQueryData(cartQueryKeys.detail(), data);
+      queryClient.setQueryData(cartQueryKeys.detail(owner), data);
       dispatch(openCartDrawer());
     },
   });
@@ -32,7 +33,7 @@ export const useCart = () => {
   const updateQuantityMutation = useMutation({
     mutationFn: ({ itemId, quantity }) => cartApi.updateQuantity({ itemId, quantity }),
     onSuccess: (data) => {
-      queryClient.setQueryData(cartQueryKeys.detail(), data);
+      queryClient.setQueryData(cartQueryKeys.detail(owner), data);
     },
   });
 
@@ -40,7 +41,7 @@ export const useCart = () => {
   const removeFromCartMutation = useMutation({
     mutationFn: (itemId) => cartApi.removeFromCart(itemId),
     onSuccess: (data) => {
-      queryClient.setQueryData(cartQueryKeys.detail(), data);
+      queryClient.setQueryData(cartQueryKeys.detail(owner), data);
     },
   });
 
@@ -48,7 +49,7 @@ export const useCart = () => {
   const clearCartMutation = useMutation({
     mutationFn: cartApi.clearCart,
     onSuccess: (data) => {
-      queryClient.setQueryData(cartQueryKeys.detail(), data);
+      queryClient.setQueryData(cartQueryKeys.detail(owner), data);
     },
   });
 

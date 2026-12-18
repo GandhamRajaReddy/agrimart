@@ -1,3 +1,5 @@
+from django.db import transaction
+from apps.products.models import Product
 from rest_framework import generics, status, permissions
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -77,6 +79,7 @@ class OrderListCreateView(APIView):
             user=request.user,
             cart=cart,
             shipping_address_data=shipping_address,
+            lines=data["lines"],
             payment_method=payment_method,
         )
 
@@ -97,9 +100,10 @@ class OrderDetailView(generics.RetrieveAPIView):
 class OrderCancelView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @transaction.atomic
     def post(self, request, pk):
         try:
-            order = Order.objects.get(pk=pk, user=request.user)
+            order = Order.objects.select_for_update().get(pk=pk, user=request.user)
         except Order.DoesNotExist:
             return Response(
                 {"detail": "Order not found."}, status=status.HTTP_404_NOT_FOUND
@@ -111,6 +115,12 @@ class OrderCancelView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        if order.inventory_debited:
+            for item in order.items.exclude(product=None).order_by("product_id"):
+                product = Product.objects.select_for_update().get(pk=item.product_id)
+                product.stock_quantity += item.quantity
+                product.save(update_fields=["stock_quantity"])
+            order.inventory_debited = False
         order.status = Order.Status.CANCELLED
         order.save()
         return Response(

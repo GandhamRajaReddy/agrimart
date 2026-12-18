@@ -1,4 +1,5 @@
 import uuid
+from decimal import Decimal
 from django.db import models
 from django.conf import settings
 from apps.products.models import Product
@@ -26,11 +27,11 @@ class Cart(models.Model):
 
     @property
     def delivery_fee(self):
-        return 50.0 if self.subtotal > 0 and self.subtotal < 1000 else 0.0
+        return Decimal("50.00") if 0 < self.subtotal < 1000 else Decimal("0.00")
 
     @property
     def total(self):
-        return float(self.subtotal) + self.delivery_fee
+        return self.subtotal + self.delivery_fee
 
     @property
     def item_count(self):
@@ -54,7 +55,7 @@ class CartItem(models.Model):
 
     @property
     def line_total(self):
-        return float(self.product.price) * self.quantity
+        return self.product.price * self.quantity
 
     def __str__(self):
         return f"{self.quantity} x {self.product.name}"

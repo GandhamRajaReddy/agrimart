@@ -38,6 +38,7 @@ export const useCheckout = () => {
     onSuccess: () => {
       // Invalidate cart & order queries on order placement
       queryClient.invalidateQueries({ queryKey: cartQueryKeys.all });
+      queryClient.invalidateQueries({ queryKey: ['products'] });
       queryClient.invalidateQueries({ queryKey: ['orders'] });
     },
   });

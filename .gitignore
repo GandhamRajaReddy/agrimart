@@ -31,3 +31,10 @@ Thumbs.db
 
 # Logs
 *.log
+
+# ASEF local configuration and evidence
+.env
+.env.*
+!.env.example
+!.env.sample
+.asef/

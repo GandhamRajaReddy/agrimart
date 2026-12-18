@@ -83,11 +83,18 @@ class OrderSerializer(serializers.ModelSerializer):
         ]
 
 
+class QuotedLineSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    quantity = serializers.IntegerField(min_value=1)
+    price = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0)
+
+
 class OrderCreateSerializer(serializers.Serializer):
+    lines = QuotedLineSerializer(many=True, allow_empty=False, max_length=500)
     address_id = serializers.UUIDField(required=False, allow_null=True)
     shipping_address = serializers.DictField(required=False, allow_null=True)
     payment_method = serializers.ChoiceField(
-        choices=Order.PaymentMethod.choices,
+        choices=[Order.PaymentMethod.COD],
         default=Order.PaymentMethod.COD
     )
 
