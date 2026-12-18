@@ -1,0 +1,47 @@
+name: AgriMart staging HTTPS checks
+on:
+  push:
+    branches: [codex/agrimart-stage-probe]
+permissions: {}
+jobs:
+  staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the public staging UI, API, database readiness and access control
+        run: |
+          python3 - agrimart-asef-stage-od3r.onrender.com <<'PY'
+          """GET-only smoke check of an approved AgriMart staging hostname."""
+          from urllib import request,error,parse
+          import sys,ssl,json,re,hashlib,concurrent.futures
+          host=sys.argv[1]
+          assert re.fullmatch('agrimart-asef-stage-[a-z0-9-]+[.]onrender[.]com',host)
+          class NoRedirect(request.HTTPRedirectHandler):
+           def redirect_request(self,*a,**kw): return None
+          def get(path):
+           opener=request.build_opener(NoRedirect(),request.HTTPSHandler(context=ssl.create_default_context()))
+           try:
+            response=opener.open('https://'+host+path,timeout=45)
+           except error.HTTPError as e:response=e
+           with response:
+            data=response.read(8*1024*1024+1)
+            assert len(data)<=8*1024*1024
+            print(json.dumps(dict(path=path,status=response.status,mime=response.headers.get_content_type(),sha256=hashlib.sha256(data).hexdigest())),flush=True)
+            return response.status,data
+          status,ready=get('/api/v1/ready/')
+          assert status==200
+          v=json.loads(ready)
+          assert v['status']=='ready' and v['database']=='connected' and v['service']=='agrimart-django'
+          status,ui=get('/')
+          assert status==200 and b'id="root"' in ui
+          assert get('/catalog')==(200,ui)
+          assets=re.findall(r'(?:src|href)="(/assets/[-.a-zA-Z0-9_]+[.](?:js|css))"',ui.decode())
+          assert assets and any(a.endswith('.js') for a in assets)
+          for path in assets:
+           status,data=get(path)
+           assert status==200 and data and data!=ui and b'http://localhost:8000/api/v1' not in data
+          status,data=get('/api/v1/products/')
+          assert status==200 and isinstance(json.loads(data), (dict,list))
+          assert get('/api/v1/orders/')[0] in [401,403]
+          assert get('/api/v1/no-such-route/')[0]==404
+          PY
